@@ -80,7 +80,7 @@ background-image:linear-gradient(45deg,transparent 50%,#26619c 50%),linear-gradi
 select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .now{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;align-items:center;margin-top:18px}
 @media(max-width:640px){.now{grid-template-columns:minmax(0,1fr)}}
-.place{font-size:20px;font-weight:600;margin:0}
+.place{font:700 clamp(30px,7vw,40px)/1.1 "Barlow Semi Condensed",Inter,system-ui,sans-serif;color:#FFA53D;margin:0 0 2px;letter-spacing:.2px}
 .temp{font-size:clamp(84px,18vw,128px);line-height:.95;font-weight:600;margin:4px 0}
 .temp sup{font-size:.4em;vertical-align:.95em}
 .cond{font-size:19px;margin:0 0 6px}
@@ -355,14 +355,23 @@ const ONSITE = typeof location !== 'undefined' && /(^|\.)ocforecast\.com$/.test(
 const city = () => D.cities.find(x => x.id === sel.value) || D.cities[0];
 
 // ---------- live loading from the National Weather Service ----------
-async function getJSON(url, ms = 15000) {
+async function getJSON(url, ms = 15000, plain = false) {
+  // The time limit covers the whole download, not just the first reply, so a stalled
+  // connection on a phone can't leave a card stuck on "loading".
   const ctl = typeof AbortController === 'function' ? new AbortController() : null;
-  const t = ctl ? setTimeout(() => ctl.abort(), ms) : null;
-  let r;
-  try { r = await fetch(url, ctl ? {headers: {Accept: 'application/geo+json'}, signal: ctl.signal} : {headers: {Accept: 'application/geo+json'}}); }
-  finally { if (t) clearTimeout(t); }
-  if (!r.ok) throw new Error(r.status + ' ' + url);
-  return r.json();
+  let t = null;
+  const opts = plain ? {} : {headers: {Accept: 'application/geo+json'}};
+  if (ctl) opts.signal = ctl.signal;
+  const limit = new Promise((_, no) => { t = setTimeout(() => { if (ctl) ctl.abort(); no(new Error('timeout ' + url)); }, ms); });
+  try {
+    const job = (async () => {
+      const r = await fetch(url, opts);
+      if (!r.ok) throw new Error(r.status + ' ' + url);
+      return r.json();
+    })();
+    job.catch(() => {});
+    return await Promise.race([limit, job]);
+  } finally { clearTimeout(t); }
 }
 const num = v => (v && v.value != null) ? v.value : null;
 const cToF = c => c == null ? null : Math.round(c * 9 / 5 + 32);
@@ -465,7 +474,7 @@ async function loadCity(c) {
 async function loadAir(c) {
   const u = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${c.lat}&longitude=${c.lon}&current=us_aqi,pm2_5,ozone,uv_index&hourly=uv_index&timezone=America%2FLos_Angeles&forecast_days=2`;
   let j;
-  try { j = await getJSON(u, 12000); } catch (e) { c.airFailed = true; throw e; }
+  try { j = await getJSON(u, 12000, true); } catch (e) { c.airFailed = true; throw e; }
   const cur = j.current || {};
   const today = String(cur.time || '').slice(0, 10);
   let mx = null, mt = null;
@@ -689,7 +698,9 @@ function render() {
   const asof = new Date(c.asof);
   const ageH = (now - asof) / 3600000;
   const st = $('stale');
-  if (ageH > 3) { st.style.display = 'block'; st.textContent = `This forecast is from ${longTime(asof)}, about ${Math.round(ageH)} hours ago. ${status === 'failed' ? "The page couldn't reach the weather service just now." : ''} Check the NWS link at the bottom for anything newer.`; }
+  if (ageH > 3) { st.style.display = 'block'; st.textContent = status === 'loading'
+    ? `Showing the saved forecast from ${longTime(asof)} while the latest loads from the weather service.`
+    : `This forecast is from ${longTime(asof)}, about ${Math.round(ageH)} hours ago. ${status === 'failed' ? "The weather service didn't answer just now, so the page will try again in a minute." : ''} Check the NWS link at the bottom for anything newer.`; }
   else st.style.display = 'none';
   $('status').textContent = status === 'loading' ? 'Getting the latest from the weather service…'
     : c.live ? `Live from the National Weather Service. Updated ${fmt(asof, {hour: 'numeric', minute: '2-digit'})}.`
@@ -760,7 +771,7 @@ function saveCache() {
   store.set('ocwx-cache', {v: 1, cities: Object.assign(old.cities || {}, cities), rain: rain.live ? rain : old.rain, surf: surf.live ? surf : old.surf});
 }
 
-let busy = false;
+let busy = false, retries = 0;
 async function refresh() {
   if (busy) return;
   busy = true;
@@ -773,6 +784,9 @@ async function refresh() {
   busy = false;
   saveCache();
   render();
+  // The weather service is often slow during big storms, so try again soon instead of waiting 10 minutes.
+  if (status === 'failed' && retries < 4) { retries++; setTimeout(refresh, 30000 * retries); }
+  else if (status === 'ok') retries = 0;
 }
 
 sel.addEventListener('change', () => {
