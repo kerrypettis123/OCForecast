@@ -51,6 +51,8 @@ html{scroll-behavior:smooth}
 .menu{position:absolute;z-index:19;top:calc(max(14px,env(safe-area-inset-top,0px)) + 56px);right:max(14px,env(safe-area-inset-right,0px));width:min(270px,calc(100vw - 28px));padding:6px;border-radius:12px;background:#fff;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .menu a{display:block;min-height:44px;line-height:44px;padding:0 14px;border-radius:8px;color:#0f1b1f;text-decoration:none;font:600 16px Inter,system-ui,sans-serif}
 .menu a:hover,.menu a:focus-visible{background:#e3edf8;outline:none}
+.local p{max-width:70ch}
+.local ul{margin:8px 0 0;padding-left:20px}
 .fh{margin:0 0 8px;font-size:18px;color:var(--ink)}
 .foot .intro{color:var(--ink)}
 .clist{list-style:none;margin:0 0 16px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px}
@@ -263,6 +265,14 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
 <section class="band" id="week" style="padding-top:0"><div class="wrap">
  <h2>7-day forecast</h2>
  <ul class="days" id="days"></ul>
+</div></section>
+
+<section class="band local" id="local" style="padding-top:0"><div class="wrap">
+ <h2>Laguna Niguel weather: what to know</h2>
+ <p>Laguna Niguel spreads across hills and canyons between the coast and the 5 freeway in south Orange County. Being close to the ocean, it often starts the day under marine layer clouds that burn off by afternoon.</p>
+ <p>Hillsides and canyons can shed fast runoff and debris during heavy rain, and slopes can become unstable after long wet spells. Turn around, don&#x27;t drown: never drive into a flooded street or around a barricade.</p>
+ <p>Homes next to open space face higher fire danger when Santa Ana winds blow. Watch the alerts section above for Wind Advisories and Red Flag Warnings when Santa Ana winds are expected.</p>
+ <ul><li><a href="https://www.211oc.org/">211 OC: call 2-1-1 for help any time</a></li></ul>
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap two">

@@ -51,6 +51,8 @@ html{scroll-behavior:smooth}
 .menu{position:absolute;z-index:19;top:calc(max(14px,env(safe-area-inset-top,0px)) + 56px);right:max(14px,env(safe-area-inset-right,0px));width:min(270px,calc(100vw - 28px));padding:6px;border-radius:12px;background:#fff;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .menu a{display:block;min-height:44px;line-height:44px;padding:0 14px;border-radius:8px;color:#0f1b1f;text-decoration:none;font:600 16px Inter,system-ui,sans-serif}
 .menu a:hover,.menu a:focus-visible{background:#e3edf8;outline:none}
+.local p{max-width:70ch}
+.local ul{margin:8px 0 0;padding-left:20px}
 .fh{margin:0 0 8px;font-size:18px;color:var(--ink)}
 .foot .intro{color:var(--ink)}
 .clist{list-style:none;margin:0 0 16px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px}
@@ -263,6 +265,14 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
 <section class="band" id="week" style="padding-top:0"><div class="wrap">
  <h2>7-day forecast</h2>
  <ul class="days" id="days"></ul>
+</div></section>
+
+<section class="band local" id="local" style="padding-top:0"><div class="wrap">
+ <h2>Huntington Beach weather: what to know</h2>
+ <p>Huntington Beach has about ten miles of coastline, from Huntington Harbour in the north to the Santa Ana River mouth in the south. The ocean keeps it among the mildest places in the county, with marine layer mornings common in late spring and early summer.</p>
+ <p>The city&#x27;s west-facing beaches pick up both winter and summer swells, so high surf and strong rip currents are common during storms. Low-lying areas near the harbour and the wetlands can see minor flooding during very high tides. The beaches and surf section shows wave heights, rip current risk and high tides for the OC coast.</p>
+ <p>Heavy rain can pond on flat streets near the coast and back up storm drains. Turn around, don&#x27;t drown: never drive into a flooded street or around a barricade.</p>
+ <ul><li><a href="https://www.huntingtonbeachca.gov/departments/fire/our_community_and_risk_reduction/emergency_management_homeland_security/emergency_preparedness/index.php">Huntington Beach emergency preparedness</a></li><li><a href="https://www.211oc.org/">211 OC: call 2-1-1 for help any time</a></li></ul>
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap two">

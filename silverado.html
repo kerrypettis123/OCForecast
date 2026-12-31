@@ -51,6 +51,8 @@ html{scroll-behavior:smooth}
 .menu{position:absolute;z-index:19;top:calc(max(14px,env(safe-area-inset-top,0px)) + 56px);right:max(14px,env(safe-area-inset-right,0px));width:min(270px,calc(100vw - 28px));padding:6px;border-radius:12px;background:#fff;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .menu a{display:block;min-height:44px;line-height:44px;padding:0 14px;border-radius:8px;color:#0f1b1f;text-decoration:none;font:600 16px Inter,system-ui,sans-serif}
 .menu a:hover,.menu a:focus-visible{background:#e3edf8;outline:none}
+.local p{max-width:70ch}
+.local ul{margin:8px 0 0;padding-left:20px}
 .fh{margin:0 0 8px;font-size:18px;color:var(--ink)}
 .foot .intro{color:var(--ink)}
 .clist{list-style:none;margin:0 0 16px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px}
@@ -263,6 +265,14 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
 <section class="band" id="week" style="padding-top:0"><div class="wrap">
  <h2>7-day forecast</h2>
  <ul class="days" id="days"></ul>
+</div></section>
+
+<section class="band local" id="local" style="padding-top:0"><div class="wrap">
+ <h2>Silverado Canyon weather: what to know</h2>
+ <p>Silverado Canyon is a rural canyon community in the Santa Ana Mountains, at a much higher elevation than most of Orange County. It is colder on winter nights, hotter on summer afternoons, and usually gets more rain than the coast during storms.</p>
+ <p>Steep slopes and areas burned in past wildfires can send mud and debris flows down the canyon during heavy rain, and the county may issue evacuation warnings or orders for burn scar areas. Silverado Canyon Road can flood or close. Turn around, don&#x27;t drown: never drive into a flooded street or around a barricade.</p>
+ <p>Dry Santa Ana winds bring very high fire danger here. Watch the alerts section above for Wind Advisories and Red Flag Warnings when Santa Ana winds are expected. The local updates section above links to road closure and flood readiness pages.</p>
+ <ul><li><a href="https://www.211oc.org/">211 OC: call 2-1-1 for help any time</a></li></ul>
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap two">
