@@ -355,8 +355,12 @@ const ONSITE = typeof location !== 'undefined' && /(^|\.)ocforecast\.com$/.test(
 const city = () => D.cities.find(x => x.id === sel.value) || D.cities[0];
 
 // ---------- live loading from the National Weather Service ----------
-async function getJSON(url) {
-  const r = await fetch(url, {headers: {Accept: 'application/geo+json'}});
+async function getJSON(url, ms = 15000) {
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const t = ctl ? setTimeout(() => ctl.abort(), ms) : null;
+  let r;
+  try { r = await fetch(url, ctl ? {headers: {Accept: 'application/geo+json'}, signal: ctl.signal} : {headers: {Accept: 'application/geo+json'}}); }
+  finally { if (t) clearTimeout(t); }
   if (!r.ok) throw new Error(r.status + ' ' + url);
   return r.json();
 }
@@ -460,12 +464,13 @@ async function loadCity(c) {
 
 async function loadAir(c) {
   const u = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${c.lat}&longitude=${c.lon}&current=us_aqi,pm2_5,ozone,uv_index&hourly=uv_index&timezone=America%2FLos_Angeles&forecast_days=2`;
-  const r = await fetch(u);
-  if (!r.ok) throw new Error('air ' + r.status);
-  const j = await r.json(), cur = j.current || {};
+  let j;
+  try { j = await getJSON(u, 12000); } catch (e) { c.airFailed = true; throw e; }
+  const cur = j.current || {};
   const today = String(cur.time || '').slice(0, 10);
   let mx = null, mt = null;
   (j.hourly && j.hourly.time || []).forEach((t, k) => { const v = j.hourly.uv_index[k]; if (t.startsWith(today) && v != null && (mx == null || v > mx)) { mx = v; mt = t; } });
+  c.airFailed = false;
   c.air = {aqi: cur.us_aqi, pm25: cur.pm2_5, o3: cur.ozone, uv: cur.uv_index, uvMax: mx, uvMaxT: mt, at: Date.now()};
 }
 
@@ -556,17 +561,17 @@ function uvLevel(v) {
     : ['Extreme', '#c58ce8', 'Avoid midday sun. Skin can burn in minutes.'];
 }
 function renderConditions(c, now) {
-  const a = c.air;
+  const a = c.air && Date.now() - c.air.at < 3 * 3600000 ? c.air : null;
   const pill = (l) => `<span class="lvl" style="background:${l[1]}">${esc(l[0])}</span>`;
   if (a && a.aqi != null) {
     const l = aqiLevel(a.aqi);
     $('aqv').innerHTML = `<span class="big2 num">${esc(Math.round(a.aqi))}</span>${pill(l)}<p>${esc(l[2])}</p><p class="sub">${[a.pm25 != null ? `Fine particles (PM2.5) ${Math.round(a.pm25)} µg/m³` : '', a.o3 != null ? `Ozone ${Math.round(a.o3)} µg/m³` : ''].filter(Boolean).map(esc).join(' · ')}</p>`;
-  } else $('aqv').innerHTML = `<p>Air quality loads when the page is online. See <a href="https://www.airnow.gov/">AirNow</a> for official readings.</p>`;
+  } else $('aqv').innerHTML = `<p>${c.airFailed ? "Air quality couldn't load just now. It tries again every 10 minutes." : 'Air quality is loading.'} See <a href="https://www.airnow.gov/">AirNow</a> for official readings.</p>`;
   if (a && a.uv != null) {
     const l = uvLevel(a.uv), peak = a.uvMax != null ? uvLevel(a.uvMax) : null;
     const pt = a.uvMaxT ? new Date(a.uvMaxT + ':00-08:00') : null;
     $('uvv').innerHTML = `<span class="big2 num">${esc(Math.round(a.uv))}</span>${pill(l)}<p>${esc(l[2])}</p>${peak ? `<p class="sub">Today's peak: ${esc(Math.round(a.uvMax))} (${esc(peak[0].toLowerCase())})${pt ? ` around ${esc(fmt(pt, {hour: 'numeric'}))}` : ''}.</p>` : ''}`;
-  } else $('uvv').innerHTML = `<p>The UV index loads when the page is online.</p>`;
+  } else $('uvv').innerHTML = `<p>${c.airFailed ? "The UV index couldn't load just now. It tries again every 10 minutes." : 'The UV index is loading.'}</p>`;
   const hrs = hourRows(c, now);
   const rhs = hrs.map(h => h.rh).filter(v => v != null);
   const rhNow = c.obs.rh != null ? c.obs.rh : rhs[0];
@@ -750,7 +755,7 @@ if (cache && cache.v === 1) {
 }
 function saveCache() {
   const cities = {};
-  for (const c of D.cities) if (c.live) cities[c.id] = {asof: c.asof, obs: c.obs, per: c.per, hr: c.hr, qpfKnown: c.qpfKnown, alerts: c.alerts};
+  for (const c of D.cities) if (c.live) cities[c.id] = {asof: c.asof, obs: c.obs, per: c.per, hr: c.hr, qpfKnown: c.qpfKnown, alerts: c.alerts, air: c.air};
   const old = store.get('ocwx-cache') || {};
   store.set('ocwx-cache', {v: 1, cities: Object.assign(old.cities || {}, cities), rain: rain.live ? rain : old.rain, surf: surf.live ? surf : old.surf});
 }
@@ -761,7 +766,7 @@ async function refresh() {
   busy = true;
   const c = city();
   status = 'loading'; render();
-  const air = loadAir(c).catch(() => {});
+  const air = loadAir(c).then(() => { if (busy) render(); }).catch(() => { if (busy) render(); });
   try { await loadCity(c); status = 'ok'; }
   catch (e) { status = 'failed'; }
   await Promise.allSettled([loadRain(), loadSurf(), air]);
