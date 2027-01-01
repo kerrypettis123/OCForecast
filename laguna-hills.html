@@ -213,10 +213,10 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
    <a href="#radar-sec">Radar</a>
    <a href="#conditions">Air, sun and rain</a>
    <a href="#hourly">Next 24 hours</a>
+   <a href="#week">7-day forecast</a>
    <a href="#alerts-sec">Weather alerts</a>
    <a href="#closures">Local updates and closures</a>
    <a href="#traffic-sec">Traffic</a>
-   <a href="#week">7-day forecast</a>
    <a href="#local">What to know</a>
    <a href="#rain">Rain totals</a>
    <a href="#surf-sec">Beaches and surf</a>
@@ -293,6 +293,11 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
  <p class="note">Bars show forecast rain per hour. The percent is the chance of rain, and the last line is wind and gusts in mph.</p>
 </div></section>
 
+<section class="band" id="week" style="padding-top:0"><div class="wrap">
+ <h2>7-day forecast</h2>
+ <ul class="days" id="days"></ul>
+</div></section>
+
 <section class="band alerts" id="alerts-sec" style="padding-top:0"><div class="wrap">
  <h2 id="alh">Active weather alerts</h2>
  <div class="grid" id="alerts"></div>
@@ -316,11 +321,6 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
  <h3 class="tsub" id="camh">Freeway cameras nearby</h3>
  <div class="cams" id="cams"><p class="note">Loading Caltrans cameras…</p></div>
  <p class="note">Incidents come from the <a href="https://cad.chp.ca.gov/">California Highway Patrol</a> and include crashes, hazards and SigAlerts on freeways and nearby roads. Camera pictures and live video come from Caltrans. Pictures update about every 5 minutes. Tap Live video to watch a camera live here, or Watch on Caltrans to open it on Caltrans's own site. Cameras that are switched off or frozen are left out.</p>
-</div></section>
-
-<section class="band" id="week" style="padding-top:0"><div class="wrap">
- <h2>7-day forecast</h2>
- <ul class="days" id="days"></ul>
 </div></section>
 
 <section class="band local" id="local" style="padding-top:0"><div class="wrap" id="localw">
