@@ -182,12 +182,12 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
 .tick{display:none;margin:12px 0 0;align-items:stretch;border-radius:10px;overflow:hidden;background:var(--sea2);border:1px solid rgba(255,255,255,.18);color:#fff;text-decoration:none;min-height:44px}
 .tick .tl{flex:none;display:flex;align-items:center;gap:6px;padding:0 12px;background:#F7941D;color:#14212b;font:700 15px/1 "Barlow Semi Condensed",Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase}
 .tick .tv{flex:1;overflow:hidden;display:flex;align-items:center;-webkit-mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent)}
-.tick .tr{display:inline-flex;white-space:nowrap;animation:tick var(--tdur,30s) linear infinite;will-change:transform}
-.tick .tr span{padding:0 48px 0 16px;font-size:15px}
+.tick .tr{display:inline-flex;flex:none;min-width:max-content;white-space:nowrap;animation:tick var(--tdur,30s) linear infinite;will-change:transform}
+.tick .tr span{flex:none;min-width:auto;white-space:nowrap;padding:0 48px 0 16px;font-size:15px}
 .tick .tr b{color:#FFA53D}
 .tick:hover .tr,.tick:focus-visible .tr{animation-play-state:paused}
 @keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-@media(prefers-reduced-motion:reduce){.tick .tr{animation:none;white-space:normal}.tick .tr span+span{display:none}.tick .tr span{padding:8px 12px}}
+@media(prefers-reduced-motion:reduce){.tick .tr{animation:none;white-space:normal;min-width:0;flex:1}.tick .tr span{white-space:normal}.tick .tr span+span{display:none}.tick .tr span{padding:8px 12px}}
 .foot{background:var(--panel);font-size:14px;color:var(--mute)}
 .foot p{margin:0 0 8px}
 @keyframes fall{from{transform:translateY(-30px)}to{transform:translateY(30px)}}
@@ -460,7 +460,7 @@ function toAlerts(fc) {
       id: p.event, sent: p.sent, places, todo,
       from: p.onset || p.effective || '', until: p.ends || p.expires,
       where: (para(p.description, 'WHERE') || p.areaDesc || '').replace(/\.$/, ''),
-      sum: impacts ? `${what} ${impacts}` : what,
+      sum: (impacts ? `${what} ${impacts}` : what).replace(/^[A-Z]{3}SGX\s+/, ''),
       issued: p.sent ? dayTime(new Date(p.sent)) : ''
     });
   }
