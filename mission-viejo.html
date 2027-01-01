@@ -49,18 +49,6 @@ h2{font:700 clamp(28px,6.5vw,38px)/1.1 "Barlow Semi Condensed",Inter,system-ui,s
 .rhead strong,.hero h2{color:#fff}
 .band{padding-block:clamp(22px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 .wrap{max-width:1240px;margin:0 auto}
-.tabwrap{display:grid;grid-template-columns:clamp(100px,24vw,230px) minmax(0,1fr);gap:clamp(10px,2.5vw,28px);max-width:1240px;margin:0 auto;padding:clamp(14px,3vw,32px) max(3vw,10px,env(safe-area-inset-right,0px)) 8px max(3vw,10px,env(safe-area-inset-left,0px))}
-.tabs{position:sticky;top:8px;align-self:start;display:flex;flex-direction:column;gap:6px;max-height:calc(100vh - 16px);overflow-y:auto}
-.tab{appearance:none;-webkit-appearance:none;margin:0;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-align:left;font:600 clamp(13px,3.5vw,16px)/1.2 Inter,system-ui,sans-serif;padding:10px;border-radius:10px;cursor:pointer;min-height:46px;display:flex;align-items:center;justify-content:space-between;gap:6px}
-.tab:hover{border-color:var(--sea)}
-.tab[aria-selected="true"]{background:#F7941D;border-color:#F7941D;color:#173b6c}
-.tab:focus-visible{outline:3px solid var(--sea);outline-offset:2px}
-.tab .badge{flex:none;background:var(--warn);color:#fff;border-radius:999px;font:700 12px/1.6 Inter,system-ui,sans-serif;padding:0 7px}
-.tab[aria-selected="true"] .badge{background:#173b6c}
-.panels .band{padding:0 0 8px}
-.panels .wrap{max-width:none}
-.panels h2{font-size:clamp(24px,5.5vw,38px)}
-[hidden]{display:none!important}
 .scroll{overflow-x:auto}
 a{color:var(--rain)}
 .hero{background:var(--sea);color:#fff;position:relative}
@@ -101,7 +89,7 @@ label.pick{display:flex;flex-direction:column;font-size:13px;color:#d6e3f3}
 select{font:600 17px Inter,system-ui,sans-serif;min-height:44px;padding:8px 40px 8px 14px;border-radius:10px;border:1px solid #8fb0d8;background:#fff;color:#0f1b1f;appearance:none;
 background-image:linear-gradient(45deg,transparent 50%,#26619c 50%),linear-gradient(135deg,#26619c 50%,transparent 50%);background-position:calc(100% - 20px) 19px,calc(100% - 14px) 19px;background-size:6px 6px;background-repeat:no-repeat}
 select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
-.now{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:center;margin-top:18px}
+.now{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;align-items:center;margin-top:18px}
 @media(max-width:640px){.now{grid-template-columns:minmax(0,1fr)}}
 .place{font:700 clamp(30px,7vw,40px)/1.1 "Barlow Semi Condensed",Inter,system-ui,sans-serif;color:#FFA53D;margin:0 0 2px;letter-spacing:.2px}
 .temp{font-size:clamp(84px,18vw,128px);line-height:.95;font-weight:600;margin:4px 0}
@@ -244,30 +232,8 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
     <p class="facts" id="facts"></p>
     <div class="big" id="big"></div>
    </div>
-  </div>
-  <p class="stale" id="stale"></p>
-  <p class="facts" id="status" style="margin-top:12px"></p>
- </div>
-</header>
-
-<div class="tabwrap" id="tabwrap">
- <nav class="tabs" id="tabs" aria-label="Sections" role="tablist" aria-orientation="vertical">
-  <button type="button" class="tab" role="tab" id="t-radar-tab" data-panel="radar-tab" aria-controls="radar-tab" aria-selected="true"><span>Radar</span></button>
-  <button type="button" class="tab" role="tab" id="t-conditions" data-panel="conditions" aria-controls="conditions" aria-selected="false"><span>Air, sun and rain</span></button>
-  <button type="button" class="tab" role="tab" id="t-alerts-sec" data-panel="alerts-sec" aria-controls="alerts-sec" aria-selected="false"><span>Alerts</span><b class="badge" id="alcount" hidden></b></button>
-  <button type="button" class="tab" role="tab" id="t-closures" data-panel="closures" aria-controls="closures" aria-selected="false"><span>Local updates</span></button>
-  <button type="button" class="tab" role="tab" id="t-hourly" data-panel="hourly" aria-controls="hourly" aria-selected="false"><span>Next 24 hours</span></button>
-  <button type="button" class="tab" role="tab" id="t-traffic-sec" data-panel="traffic-sec" aria-controls="traffic-sec" aria-selected="false"><span>Traffic</span></button>
-  <button type="button" class="tab" role="tab" id="t-week" data-panel="week" aria-controls="week" aria-selected="false"><span>7-day forecast</span></button>
-  <button type="button" class="tab" role="tab" id="t-local" data-panel="local" aria-controls="local" aria-selected="false"><span>What to know</span></button>
-  <button type="button" class="tab" role="tab" id="t-rain-tab" data-panel="rain-tab" aria-controls="rain-tab" aria-selected="false"><span>Rain totals</span></button>
-  <button type="button" class="tab" role="tab" id="t-surf-tab" data-panel="surf-tab" aria-controls="surf-tab" aria-selected="false"><span>Beaches and surf</span></button>
- </nav>
- <div class="panels" id="panels">
-<section class="band" id="radar-tab" role="tabpanel" aria-labelledby="t-radar-tab"><div class="wrap">
    <div class="scene" id="radar-sec">
-    <h2>Radar</h2>
-    <p class="note" style="margin:-6px 0 10px">The last hour of rain, looping. The orange dot is the city you picked.</p>
+    <p class="rhead"><strong style="color:#fff;font-size:17px">Radar</strong><span>Last hour of rain, looping</span></p>
     <div class="radar" id="radar" role="img" aria-label="Rain radar map centered on the selected city">
      <div class="ly" id="rbase"></div>
      <div id="rframes"></div>
@@ -281,9 +247,13 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
      <div class="cred">Map © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Radar: NWS via <a href="https://mesonet.agron.iastate.edu/">IEM</a></div>
     </div>
    </div>
-</div></section>
+  </div>
+  <p class="stale" id="stale"></p>
+  <p class="facts" id="status" style="margin-top:12px"></p>
+ </div>
+</header>
 
-<section class="band" id="conditions" role="tabpanel" aria-labelledby="t-conditions" hidden><div class="wrap">
+<section class="band" id="conditions"><div class="wrap">
  <h2 id="condh">Air, sun and rain</h2>
  <div class="cards">
   <article class="card" id="aq"><h3>Air quality</h3><div class="cv" id="aqv"></div></article>
@@ -294,24 +264,24 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
  <p class="note">Air quality and UV are model estimates from <a href="https://open-meteo.com/">Open-Meteo</a> (CAMS data), not official monitor readings. For official readings, see <a href="https://www.airnow.gov/">AirNow</a>. Humidity and precipitation come from the National Weather Service.</p>
 </div></section>
 
-<section class="band alerts" id="alerts-sec" role="tabpanel" aria-labelledby="t-alerts-sec" hidden style="padding-top:0"><div class="wrap">
+<section class="band alerts" id="alerts-sec" style="padding-top:0"><div class="wrap">
  <h2 id="alh">Active weather alerts</h2>
  <div class="grid" id="alerts"></div>
 </div></section>
 
-<section class="band" id="closures" role="tabpanel" aria-labelledby="t-closures" hidden style="padding-top:0"><div class="wrap">
+<section class="band" id="closures" style="padding-top:0"><div class="wrap">
  <h2 id="helph">Local updates and closures</h2>
  <ul class="help" id="help"></ul>
  <p class="note">Cities post street closures, sandbag sites and evacuation news on their own pages. Caltrans covers freeways.</p>
 </div></section>
 
-<section class="band" id="hourly" role="tabpanel" aria-labelledby="t-hourly" hidden style="padding-top:0"><div class="wrap">
+<section class="band" id="hourly" style="padding-top:0"><div class="wrap">
  <h2>Next 24 hours</h2>
  <div class="scroll"><div class="hours" id="hours"></div></div>
  <p class="note">Bars show forecast rain per hour. The percent is the chance of rain, and the last line is wind and gusts in mph.</p>
 </div></section>
 
-<section class="band" id="traffic-sec" role="tabpanel" aria-labelledby="t-traffic-sec" hidden style="padding-top:0"><div class="wrap">
+<section class="band" id="traffic-sec" style="padding-top:0"><div class="wrap">
  <h2 id="traffich">Traffic</h2>
  <div class="traffic" id="traffic"></div>
  <p class="note">Live traffic, crashes and slowdowns reported by Waze drivers. For freeway closures and chain controls, see <a href="https://quickmap.dot.ca.gov/">Caltrans QuickMap</a>.</p>
@@ -322,36 +292,31 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
  <p class="note">Incidents come from the <a href="https://cad.chp.ca.gov/">California Highway Patrol</a> and include crashes, hazards and SigAlerts on freeways and nearby roads. Camera pictures come from Caltrans and refresh about every 5 minutes. Tap a camera to see it bigger.</p>
 </div></section>
 
-<section class="band" id="week" role="tabpanel" aria-labelledby="t-week" hidden style="padding-top:0"><div class="wrap">
+<section class="band" id="week" style="padding-top:0"><div class="wrap">
  <h2>7-day forecast</h2>
  <ul class="days" id="days"></ul>
 </div></section>
 
-<section class="band local" id="local" role="tabpanel" aria-labelledby="t-local" hidden style="padding-top:0"><div class="wrap" id="localw">
+<section class="band local" id="local" style="padding-top:0"><div class="wrap" id="localw">
  <h2>Mission Viejo weather: what to know</h2>
  <p>Mission Viejo sits in the Saddleback Valley in south Orange County, built around Lake Mission Viejo and rolling hills. It runs warmer than the coast in summer, with cooler nights than the beach cities.</p>
  <p>Oso Creek and hillside drainages can rise quickly in heavy rain, and steep streets can carry fast runoff. Turn around, don&#x27;t drown: never drive into a flooded street or around a barricade.</p>
  <p>Slopes and open space near neighborhoods mean Santa Ana wind days raise fire danger. Watch the alerts section above for Wind Advisories and Red Flag Warnings when Santa Ana winds are expected.</p>
  <ul><li><a href="https://www.missionviejo.gov/departments/police-services/emergency-preparedness/alert-oc">Mission Viejo emergency alerts</a></li><li><a href="https://www.211oc.org/">211 OC: call 2-1-1 for help any time</a></li></ul>
 </div></section>
-<section class="band" id="rain-tab" role="tabpanel" aria-labelledby="t-rain-tab" hidden><div class="wrap">
+<section class="band" style="padding-top:0"><div class="wrap two">
  <div id="rain" class="jump">
   <h2>Rain so far this season</h2>
   <div id="rainrows"></div>
   <p class="note">The dark line on each bar marks the normal amount by this date.</p>
   <p class="note" id="rainnote"></p>
  </div>
-</div></section>
-
-<section class="band" id="surf-tab" role="tabpanel" aria-labelledby="t-surf-tab" hidden><div class="wrap">
  <div class="surf" id="surf-sec">
   <h2>Beaches and surf</h2>
   <div id="surf"></div>
   <p class="note" id="surfnote"></p>
  </div>
 </div></section>
- </div>
-</div>
 
 <footer class="band foot" id="cities-sec"><div class="wrap">
  <h2 class="fh">Orange County weather by city</h2>
@@ -794,40 +759,7 @@ const roads = (() => {
   const start = () => { if (seen) return; seen = true; load(city()); timer = setInterval(() => { if (document.visibilityState === 'visible') load(city()); }, 300000); };
   if (typeof IntersectionObserver === 'function' && sec) new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); start(); } }, {rootMargin: '600px'}).observe(sec);
   else setTimeout(start, 3000);
-  return {show, start};
-})();
-const tabs = (() => {
-  // Left side panel: one section shows at a time, so nobody has to scroll past the rest.
-  const btns = Array.from(document.querySelectorAll ? document.querySelectorAll('#tabs .tab') : []);
-  const ids = btns.map(b => b.dataset.panel);
-  let cur = 'radar-tab';
-  function select(id, opts) {
-    if (!ids.includes(id)) return;
-    cur = id;
-    btns.forEach(b => { const on = b.dataset.panel === id; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
-    ids.forEach(p => { const el = $(p); if (el) el.hidden = p !== id; });
-    if (id === 'radar-tab' && typeof dispatchEvent === 'function') { try { dispatchEvent(new Event('resize')); } catch (e) {} }
-    if (id === 'traffic-sec') roads.start();
-    const w = $('tabwrap');
-    if (opts && opts.scroll && w && w.getBoundingClientRect && w.getBoundingClientRect().top < 0) w.scrollIntoView({block: 'start'});
-  }
-  btns.forEach((b, k) => {
-    b.addEventListener('click', () => select(b.dataset.panel, {scroll: true}));
-    b.addEventListener('keydown', e => {
-      const d = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
-      if (!d) return; e.preventDefault(); const n = btns[(k + d + btns.length) % btns.length]; select(n.dataset.panel); n.focus();
-    });
-  });
-  // Links to a section, like the ones in the menu, open that section's panel.
-  const panelFor = hash => { const el = hash && $(hash.replace(/^#/, '')); if (!el) return null; const sec = el.closest ? el.closest('#panels > section') : null; return sec ? sec.id : null; };
-  document.addEventListener('click', e => {
-    const a = e.target && e.target.closest ? e.target.closest('a[href^="#"]') : null; if (!a) return;
-    const p = panelFor(a.getAttribute('href')); if (!p) return;
-    e.preventDefault(); select(p); const w = $('tabwrap'); if (w && w.scrollIntoView) w.scrollIntoView({block: 'start'});
-  });
-  if (typeof location !== 'undefined' && location.hash) { const p = panelFor(location.hash); if (p) select(p); }
-  function alerts(n) { const b = $('alcount'); if (!b) return; b.hidden = !n; b.textContent = n ? String(n) : ''; }
-  return {select, alerts};
+  return {show};
 })();
 let localKey = 'mission-viejo';
 function renderLocal(c) {
@@ -889,7 +821,6 @@ function render() {
     : `Saved copy from ${longTime(asof)}.`;
 
   const act = c.alerts.filter(a => new Date(a.until) > now);
-  tabs.alerts(act.length);
   $('alh').textContent = act.length ? `${act.length} active alert${act.length > 1 ? 's' : ''} for ${c.name}` : `No active alerts for ${c.name}`;
   $('alerts').innerHTML = act.length ? act.map(a => {
     const from = a.from && new Date(a.from) > now ? `From ${dayTime(new Date(a.from))} until ` : 'Until ';
