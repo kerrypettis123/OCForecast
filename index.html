@@ -157,7 +157,9 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
 .cam .cv video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 .cam .livetag{position:absolute;top:8px;left:8px;background:#c8341f;color:#fff;font-size:11px;font-weight:700;letter-spacing:.06em;padding:2px 7px;border-radius:4px;pointer-events:none}
 .cam.on .livetag{display:none}
-.cam .livebtn{display:inline-block;margin-top:8px;background:var(--sea);color:#FFA53D;border:0;border-radius:8px;padding:7px 12px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.cam .cact{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:8px}
+.cam .calt{font-size:14px;font-weight:600}
+.cam .livebtn{display:inline-block;background:var(--sea);color:#FFA53D;border:0;border-radius:8px;padding:7px 12px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .cam .livebtn:hover{background:var(--sea2)}
 .cam .cmsg{display:block;font-size:13px;color:var(--muted,#5b6b7f)}
 .cam .cmsg:empty{display:none}
@@ -313,7 +315,7 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
  <p class="note" id="roadnote">Police and city crews post street closures from flooding, downed trees and storm damage on these pages. Caltrans covers freeways.</p>
  <h3 class="tsub" id="camh">Freeway cameras nearby</h3>
  <div class="cams" id="cams"><p class="note">Loading Caltrans cameras…</p></div>
- <p class="note">Incidents come from the <a href="https://cad.chp.ca.gov/">California Highway Patrol</a> and include crashes, hazards and SigAlerts on freeways and nearby roads. Camera pictures and live video come from Caltrans. Pictures update about every 5 minutes. Tap Live video to watch a camera live, and tap again to go back to the picture. Cameras that are switched off or frozen are left out.</p>
+ <p class="note">Incidents come from the <a href="https://cad.chp.ca.gov/">California Highway Patrol</a> and include crashes, hazards and SigAlerts on freeways and nearby roads. Camera pictures and live video come from Caltrans. Pictures update about every 5 minutes. Tap Live video to watch a camera live here, or Watch on Caltrans to open it on Caltrans's own site. Cameras that are switched off or frozen are left out.</p>
 </div></section>
 
 <section class="band" id="week" style="padding-top:0"><div class="wrap">
@@ -763,7 +765,7 @@ const roads = (() => {
   // Cameras with live video get a Live button that plays the Caltrans stream in the card.
   // Cameras that are switched off, fail to load or have a frozen picture are left out,
   // and the next nearest working camera takes their place.
-  const STUCK = ['sr55248wilsonstreet']; // pictures frozen for months at Caltrans
+  const STUCK = ['sr55248wilsonstreet', 'i405harbor']; // pictures frozen for months at Caltrans
   const okImg = u => /^https:\/\/cwwp2\.dot\.ca\.gov\/data\/d12\/cctv\/image\/[\w\/.-]+\.jpg$/i.test(u || '');
   const okVid = u => /^https:\/\/wzmedia\.dot\.ca\.gov\/D12\/[\w.\/-]+\.m3u8$/i.test(u || '');
   const folder = u => (String(u).match(/\/image\/([^\/]+)\//) || [])[1] || '';
@@ -808,31 +810,48 @@ const roads = (() => {
     v.controls = true; v.autoplay = true; v.preload = 'auto'; v.poster = img.src;
     v.setAttribute('aria-label', `Live video: ${camName(a)}`);
     const me = {fig, v, h: null}; live = me;
-    fig.classList.add('on'); btn.textContent = '■ Back to picture'; btn.setAttribute('aria-pressed', 'true'); msg.textContent = '';
+    fig.classList.add('on'); btn.textContent = '■ Back to picture'; btn.setAttribute('aria-pressed', 'true'); msg.textContent = 'Connecting to the Caltrans camera…';
     wrap.appendChild(v);
-    let ok = false;
-    const fail = () => {
-      if (ok || live !== me) return;
+    let ok = false, tries = 0, stall = null;
+    // Caltrans streams drop out now and then, so try to reconnect a few times before giving up.
+    const give = () => {
+      if (live !== me) return;
       stopLive();
-      msg.textContent = 'Live video isn\u2019t available for this camera right now. Showing the latest picture.';
-      btn.remove();
+      msg.textContent = ok ? 'The live video stopped. Tap Live video to try again, or Watch on Caltrans.' : 'Live video won\u2019t play here right now. Tap Watch on Caltrans to see it live on their site.';
     };
-    v.addEventListener('playing', () => { ok = true; }, {once: true});
-    setTimeout(fail, 20000);
+    const retry = () => {
+      if (live !== me) return;
+      if (++tries > 3) return give();
+      msg.textContent = 'Reconnecting…';
+      setTimeout(() => {
+        if (live !== me) return;
+        if (me.h) { try { me.h.stopLoad(); me.h.startLoad(-1); } catch (e) { give(); } }
+        else { v.removeAttribute('src'); v.load(); v.src = a.streamingVideoURL; const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+      }, 2500);
+    };
+    v.addEventListener('playing', () => { ok = true; tries = 0; msg.textContent = ''; clearTimeout(stall); });
+    v.addEventListener('waiting', () => { clearTimeout(stall); stall = setTimeout(retry, 12000); });
+    setTimeout(() => { if (!ok) give(); }, 45000);
     if (v.canPlayType('application/vnd.apple.mpegurl')) {
-      v.addEventListener('error', fail, {once: true});
+      v.addEventListener('error', retry);
       v.src = a.streamingVideoURL;
     } else {
       const H = await loadHls();
       if (live !== me) return;
-      if (!H || !H.isSupported()) return fail();
-      const h = new H({lowLatencyMode: false}); me.h = h;
-      h.on(H.Events.ERROR, (e, d) => { if (d && d.fatal) fail(); });
+      if (!H || !H.isSupported()) return give();
+      const h = new H({manifestLoadingMaxRetry: 4, levelLoadingMaxRetry: 4, fragLoadingMaxRetry: 6}); me.h = h;
+      let mediaFix = false;
+      h.on(H.Events.ERROR, (e, d) => {
+        if (!d || !d.fatal) return;
+        if (d.type === H.ErrorTypes.MEDIA_ERROR && !mediaFix) { mediaFix = true; try { h.recoverMediaError(); return; } catch (x) {} }
+        if (d.type === H.ErrorTypes.NETWORK_ERROR) return retry();
+        give();
+      });
       h.loadSource(a.streamingVideoURL); h.attachMedia(v);
     }
     const p = v.play(); if (p && p.catch) p.catch(() => {});
     // Stop after 5 minutes so a forgotten video doesn't keep using phone data.
-    setTimeout(() => { if (live === me) stopLive(); }, 300000);
+    setTimeout(() => { if (live === me) { stopLive(); msg.textContent = 'Live video paused after 5 minutes. Tap Live video to keep watching.'; } }, 300000);
   }
   function camCard(a, box) {
     const fig = document.createElement('figure');
@@ -840,7 +859,7 @@ const roads = (() => {
     const vid = okVid(a.streamingVideoURL);
     fig.innerHTML = `<div class="cv"><a href="${esc(a.currentImageURL)}" target="_blank" rel="noopener"><img alt="Caltrans camera: ${esc(a.locationName)}" src="${esc(a.currentImageURL)}?t=${Math.floor(Date.now() / 60000)}"></a>${vid ? '<span class="livetag">LIVE</span>' : ''}</div>` +
       `<figcaption><b>${esc(camName(a))}</b>${esc([a.nearbyPlace, a.direction ? `facing ${String(a.direction).toLowerCase()}` : ''].filter(Boolean).join(' · '))}` +
-      `${vid ? '<button type="button" class="livebtn" aria-pressed="false">▶ Live video</button>' : ''}<span class="cmsg" role="status"></span></figcaption>`;
+      `${vid ? `<span class="cact"><button type="button" class="livebtn" aria-pressed="false">▶ Live video</button><a class="calt" href="https://cwwp2.dot.ca.gov/vm/loc/d12/${esc(folder(a.currentImageURL))}.htm" target="_blank" rel="noopener">Watch on Caltrans ›</a></span>` : ''}<span class="cmsg" role="status"></span></figcaption>`;
     const img = fig.querySelector('img');
     const drop = () => { if (fig.classList.contains('on')) return; fig.remove(); next(box); };
     img.addEventListener('error', drop, {once: true});
