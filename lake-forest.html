@@ -96,7 +96,7 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
 .place{font:700 clamp(30px,7vw,40px)/1.1 "Barlow Semi Condensed",Inter,system-ui,sans-serif;color:#FFA53D;margin:0 0 2px;letter-spacing:.2px}
 .temp{font-size:clamp(84px,18vw,128px);line-height:.95;font-weight:600;margin:4px 0}
 .temp sup{font-size:.4em;vertical-align:.95em}
-.cond{font-size:19px;margin:0 0 6px}
+.intense{display:inline-block;margin:6px 0 8px;padding:4px 14px;border-radius:999px;font:700 clamp(24px,5.5vw,30px)/1.15 "Barlow Semi Condensed",Inter,system-ui,sans-serif;letter-spacing:.01em;color:#fff;background:rgba(255,255,255,.14)}.intense.high{background:#F7941D;color:#14212b}.intense.severe{background:#c8341f;color:#fff}.intense:empty{display:none}.cond{font-size:17px;margin:0 0 6px;color:#e6eef8}
 .facts{color:#d6e3f3;font-size:15px;margin:0}
 .big{margin-top:16px;padding:14px 16px;border-radius:12px;background:var(--sea2)}
 .big .num{font-size:40px;line-height:1;font-weight:700}
@@ -239,6 +239,7 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
    <div>
     <p class="place" id="place">Lake Forest</p>
     <p class="temp num" id="temp">--</p>
+    <p class="intense" id="intense"></p>
     <p class="cond" id="cond"></p>
     <p class="facts" id="facts"></p>
     <div class="big" id="big"></div>
@@ -794,6 +795,39 @@ function plainWx(t) {
   else w = w.replace(/^fog\/mist$/i, 'Misty').replace(/fog\/mist/ig, 'mist');
   return w.trim();
 }
+function intensity(c, now) {
+  // One plain headline for how rough it is out there right now, strongest first.
+  const act = (c.alerts || []).filter(a => new Date(a.until) > now && (!a.from || new Date(a.from) <= now)).map(a => a.id);
+  const has = re => act.some(n => re.test(n));
+  const W = [[/Tornado Warning/, 'Tornado Warning'], [/Flash Flood Warning/, 'Flash Flooding'], [/Severe Thunderstorm Warning/, 'Severe Weather'],
+    [/(Extreme|Excessive) Heat Warning/, 'Extreme Heat'], [/(High|Extreme) Wind Warning/, 'Damaging Winds'], [/Red Flag Warning/, 'Extreme Fire Danger'],
+    [/Tsunami Warning/, 'Tsunami Warning'], [/Flood Warning/, 'Flooding'], [/(Winter Storm|Blizzard) Warning/, 'Winter Storm']];
+  for (const [re, label] of W) if (has(re)) return [label, 'severe'];
+  const hrs = hourRows(c, now).slice(0, 2);
+  const q = Math.max(0, ...hrs.map(h => h.q || 0));
+  const pop = hrs.length ? hrs[0].pop || 0 : 0;
+  const wind = Math.max(c.obs.ws || 0, ...hrs.map(h => h.wg || h.ws || 0));
+  const tmp = c.obs.tmp;
+  const wx = String(c.obs.wx || '');
+  const windy = wind >= 58 ? ['Damaging Winds', 'severe'] : wind >= 40 ? ['Very Windy', 'high'] : (wind >= 25 || has(/Wind Advisory/)) ? ['Windy', 'mild'] : null;
+  const andWind = l => windy && windy[1] !== 'severe' ? `${l} and ${windy[0] === 'Very Windy' ? 'Strong Winds' : 'Wind'}` : l;
+  const up = lv => windy && windy[1] === 'high' ? 'high' : lv;
+  if (tmp != null && tmp >= 105) return ['Extreme Heat', 'severe'];
+  if (windy && windy[1] === 'severe') return windy;
+  if (/thunder/i.test(wx)) return [andWind('Thunderstorms'), 'high'];
+  if (/heavy (rain|showers)/i.test(wx) || q >= 0.30) return [andWind('Heavy Rain'), 'high'];
+  if (q >= 0.10) return [andWind('Moderate Rain'), up('mild')];
+  if (/rain|drizzle|shower/i.test(wx) || (q > 0 && pop >= 50)) return [andWind('Light Rain'), up('mild')];
+  if (tmp != null && tmp >= 95) return ['Very Hot', 'high'];
+  if ((tmp != null && tmp >= 90) || has(/Heat Advisory/)) return ['Hot', 'mild'];
+  if (windy) return windy;
+  if (has(/Dense Fog/)) return ['Dense Fog', 'high'];
+  if (tmp != null && tmp <= 32) return ['Freezing', 'high'];
+  if (/\bfog\b(?!\/)/i.test(wx)) return ['Foggy', 'mild'];
+  if (tmp != null && tmp <= 40) return ['Cold', 'mild'];
+  const sf = String((c.per[0] || [])[4] || '');
+  return [/sunny|clear/i.test(sf) ? 'Calm and Clear' : /cloud|overcast|gray|fog/i.test(sf) ? 'Calm and Cloudy' : 'Calm Weather', 'mild'];
+}
 function render() {
   const now = new Date();
   const c = city();
@@ -802,6 +836,9 @@ function render() {
   $('place').textContent = c.name;
   $('temp').innerHTML = `<span>${c.obs.tmp == null ? '--' : `${esc(c.obs.tmp)}<sup>°F</sup>`}</span><span class="tico" aria-hidden="true">${scene(kindOf(first[4]), c.zone).replace('viewBox="0 0 400 300"', 'viewBox="70 10 280 280"')}</span>`;
   const wx = plainWx(c.obs.wx);
+  const [ilabel, ilvl] = intensity(c, now);
+  $('intense').textContent = ilabel;
+  $('intense').className = 'intense ' + ilvl;
   $('cond').textContent = wx ? `${wx} now. ${first[0]}: ${String(first[4]).toLowerCase()}.` : `${first[0]}: ${String(first[4]).toLowerCase()}.`;
   $('facts').textContent = [`Wind ${compass(c.obs.wd)} ${c.obs.ws} mph`, c.obs.rh != null ? `Humidity ${c.obs.rh}%` : '', `Reading at ${c.obs.t} from ${c.obs.stn}`].filter(Boolean).join(' · ');
   radar.show(c);
