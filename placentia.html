@@ -117,7 +117,9 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
 .radar .cred a{color:#1a2a3a}
 .rhead{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 8px;font-size:15px;color:#d6e3f3}
 .stale{display:none;margin:14px 0 0;padding:10px 14px;border-radius:10px;background:#fff3cd;color:#3d2e00;font-size:15px}
-.alerts .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
+.alerts .grid{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding-bottom:8px;overscroll-behavior-x:contain}
+.alerts .grid .al{flex:0 0 min(85%,340px);scroll-snap-align:start}
+.alerts .grid .none{flex:1}
 .al{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--panel)}
 .al h3{margin:0 0 2px;font:600 20px/1.2 "Barlow Semi Condensed",system-ui,sans-serif;color:var(--warn)}
 .al .when{margin:0 0 8px;font-weight:600;font-size:15px}
