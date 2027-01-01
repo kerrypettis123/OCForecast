@@ -212,9 +212,9 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
   <nav class="menu" id="menu" aria-label="Jump to a section" hidden>
    <a href="#radar-sec">Radar</a>
    <a href="#conditions">Air, sun and rain</a>
+   <a href="#hourly">Next 24 hours</a>
    <a href="#alerts-sec">Weather alerts</a>
    <a href="#closures">Local updates and closures</a>
-   <a href="#hourly">Next 24 hours</a>
    <a href="#traffic-sec">Traffic</a>
    <a href="#week">7-day forecast</a>
    <a href="#local">What to know</a>
@@ -287,6 +287,12 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
  <p class="note">Air quality and UV are model estimates from <a href="https://open-meteo.com/">Open-Meteo</a> (CAMS data), not official monitor readings. For official readings, see <a href="https://www.airnow.gov/">AirNow</a>. Humidity and precipitation come from the National Weather Service.</p>
 </div></section>
 
+<section class="band" id="hourly" style="padding-top:0"><div class="wrap">
+ <h2>Next 24 hours</h2>
+ <div class="scroll"><div class="hours" id="hours"></div></div>
+ <p class="note">Bars show forecast rain per hour. The percent is the chance of rain, and the last line is wind and gusts in mph.</p>
+</div></section>
+
 <section class="band alerts" id="alerts-sec" style="padding-top:0"><div class="wrap">
  <h2 id="alh">Active weather alerts</h2>
  <div class="grid" id="alerts"></div>
@@ -296,12 +302,6 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
  <h2 id="helph">Local updates and closures</h2>
  <ul class="help" id="help"></ul>
  <p class="note">Cities post street closures, sandbag sites and evacuation news on their own pages. Caltrans covers freeways.</p>
-</div></section>
-
-<section class="band" id="hourly" style="padding-top:0"><div class="wrap">
- <h2>Next 24 hours</h2>
- <div class="scroll"><div class="hours" id="hours"></div></div>
- <p class="note">Bars show forecast rain per hour. The percent is the chance of rain, and the last line is wind and gusts in mph.</p>
 </div></section>
 
 <section class="band" id="traffic-sec" style="padding-top:0"><div class="wrap">
