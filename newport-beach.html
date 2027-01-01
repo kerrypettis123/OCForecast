@@ -179,6 +179,15 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
 .surf .num{font-size:34px;font-weight:700;line-height:1.05}
 .surf dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px}
 .surf dt{color:var(--mute)}.surf dd{margin:0;font-weight:600}
+.tick{display:none;margin:12px 0 0;align-items:stretch;border-radius:10px;overflow:hidden;background:var(--sea2);border:1px solid rgba(255,255,255,.18);color:#fff;text-decoration:none;min-height:44px}
+.tick .tl{flex:none;display:flex;align-items:center;gap:6px;padding:0 12px;background:#F7941D;color:#14212b;font:700 15px/1 "Barlow Semi Condensed",Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase}
+.tick .tv{flex:1;overflow:hidden;display:flex;align-items:center;-webkit-mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent)}
+.tick .tr{display:inline-flex;white-space:nowrap;animation:tick var(--tdur,30s) linear infinite;will-change:transform}
+.tick .tr span{padding:0 48px 0 16px;font-size:15px}
+.tick .tr b{color:#FFA53D}
+.tick:hover .tr,.tick:focus-visible .tr{animation-play-state:paused}
+@keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.tick .tr{animation:none;white-space:normal}.tick .tr span+span{display:none}.tick .tr span{padding:8px 12px}}
 .foot{background:var(--panel);font-size:14px;color:var(--mute)}
 .foot p{margin:0 0 8px}
 @keyframes fall{from{transform:translateY(-30px)}to{transform:translateY(30px)}}
@@ -252,6 +261,7 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
   </div>
   <p class="stale" id="stale"></p>
   <p class="facts" id="status" style="margin-top:12px"></p>
+  <a class="tick" id="tick" href="#alerts-sec" aria-label=""><span class="tl" aria-hidden="true">Alert</span><span class="tv"><span class="tr" id="tickr"></span></span></a>
  </div>
 </header>
 
@@ -824,6 +834,17 @@ function render() {
 
   const act = c.alerts.filter(a => new Date(a.until) > now);
   $('alh').textContent = act.length ? `${act.length} active alert${act.length > 1 ? 's' : ''} for ${c.name}` : `No active alerts for ${c.name}`;
+  const tk = $('tick');
+  if (act.length) {
+    const a = act.reduce((x, y) => new Date(y.sent || 0) > new Date(x.sent || 0) ? y : x);
+    const from = a.from && new Date(a.from) > now ? `from ${dayTime(new Date(a.from))} until ` : 'until ';
+    const line = `${a.id} ${from}${dayTime(new Date(a.until))}. ${a.sum}${a.issued ? ` Issued ${a.issued}.` : ''}`;
+    const one = `<span><b>${esc(a.id)}</b> ${esc(from + dayTime(new Date(a.until)))}. ${esc(a.sum)}${a.issued ? ` Issued ${esc(a.issued)}.` : ''}</span>`;
+    $('tickr').innerHTML = one + one.replace('<span>', '<span aria-hidden="true">');
+    tk.setAttribute('aria-label', `Latest alert: ${line} Tap to see all alerts.`);
+    tk.style.setProperty('--tdur', Math.max(15, Math.round(line.length / 7)) + 's');
+    tk.style.display = 'flex';
+  } else tk.style.display = 'none';
   $('alerts').innerHTML = act.length ? act.map(a => {
     const from = a.from && new Date(a.from) > now ? `From ${dayTime(new Date(a.from))} until ` : 'Until ';
     return `<article class="al"><h3>${esc(a.id)}</h3><p class="when">${esc(from + dayTime(new Date(a.until)))}</p><p>${esc(a.sum)}</p>${a.places && a.places.length ? `<p class="more"><strong>Places named:</strong> ${esc(a.places.join('; '))}</p>` : ''}${a.todo ? `<p class="more"><strong>What to do:</strong> ${esc(a.todo)}</p>` : ''}<p class="where">${esc([a.where, a.issued ? `Issued ${a.issued}` : ''].filter(Boolean).join('. '))}.</p></article>`;
