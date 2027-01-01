@@ -831,10 +831,18 @@ const roads = (() => {
     };
     v.addEventListener('playing', () => { ok = true; tries = 0; v.controls = true; msg.textContent = ''; clearTimeout(stall); });
     v.addEventListener('stalled', () => { if (ok) { clearTimeout(stall); stall = setTimeout(retry, 8000); } });
+    // Some streams freeze without saying so. If the picture hasn't moved for 10 seconds, reconnect.
+    let lastT = -1, still = 0, drops = 0;
+    const tick = setInterval(() => {
+      if (live !== me) { clearInterval(tick); return; }
+      if (!ok || v.paused) { lastT = v.currentTime; still = 0; return; }
+      if (v.currentTime === lastT) { if (++still >= 2) { still = 0; if (++drops > 3) { ok = false; return give(); } ok = false; v.controls = false; retry(); } }
+      else { still = 0; lastT = v.currentTime; }
+    }, 5000);
     v.addEventListener('waiting', () => { clearTimeout(stall); stall = setTimeout(retry, 12000); });
     // The first request often fails while Caltrans wakes the stream up, so keep trying quietly
     // every few seconds until it plays, for about half a minute.
-    const dog = setInterval(() => { if (live !== me || ok) { clearInterval(dog); return; } retry(); }, 7000);
+    const dog = setInterval(() => { if (live !== me) { clearInterval(dog); return; } if (!ok) retry(); }, 7000);
     if (v.canPlayType('application/vnd.apple.mpegurl')) {
       v.addEventListener('error', retry);
       v.src = a.streamingVideoURL;
