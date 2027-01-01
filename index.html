@@ -807,7 +807,7 @@ const roads = (() => {
     const wrap = fig.querySelector('.cv'), img = wrap.querySelector('img'), btn = fig.querySelector('.livebtn'), msg = fig.querySelector('.cmsg');
     const v = document.createElement('video');
     v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
-    v.controls = true; v.autoplay = true; v.preload = 'auto'; v.poster = img.src;
+    v.controls = false; v.autoplay = true; v.preload = 'auto'; v.poster = img.src;
     v.setAttribute('aria-label', `Live video: ${camName(a)}`);
     const me = {fig, v, h: null}; live = me;
     fig.classList.add('on'); btn.textContent = '■ Back to picture'; btn.setAttribute('aria-pressed', 'true'); msg.textContent = 'Connecting to the Caltrans camera…';
@@ -821,17 +821,20 @@ const roads = (() => {
     };
     const retry = () => {
       if (live !== me) return;
-      if (++tries > 3) return give();
-      msg.textContent = 'Reconnecting…';
+      if (++tries > 4) return give();
+      msg.textContent = ok ? 'Reconnecting…' : 'Connecting to the Caltrans camera…';
       setTimeout(() => {
         if (live !== me) return;
         if (me.h) { try { me.h.stopLoad(); me.h.startLoad(-1); } catch (e) { give(); } }
         else { v.removeAttribute('src'); v.load(); v.src = a.streamingVideoURL; const p = v.play(); if (p && p.catch) p.catch(() => {}); }
       }, 2500);
     };
-    v.addEventListener('playing', () => { ok = true; tries = 0; msg.textContent = ''; clearTimeout(stall); });
+    v.addEventListener('playing', () => { ok = true; tries = 0; v.controls = true; msg.textContent = ''; clearTimeout(stall); });
+    v.addEventListener('stalled', () => { if (ok) { clearTimeout(stall); stall = setTimeout(retry, 8000); } });
     v.addEventListener('waiting', () => { clearTimeout(stall); stall = setTimeout(retry, 12000); });
-    setTimeout(() => { if (!ok) give(); }, 45000);
+    // The first request often fails while Caltrans wakes the stream up, so keep trying quietly
+    // every few seconds until it plays, for about half a minute.
+    const dog = setInterval(() => { if (live !== me || ok) { clearInterval(dog); return; } retry(); }, 7000);
     if (v.canPlayType('application/vnd.apple.mpegurl')) {
       v.addEventListener('error', retry);
       v.src = a.streamingVideoURL;
