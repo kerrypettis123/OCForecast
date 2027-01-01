@@ -151,8 +151,16 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
 .inc .iw{margin-top:2px;color:var(--mute);font-size:14px}
 .cams{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
 .cam{margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
-.cam a{display:block;aspect-ratio:4/3;background:#0d2747}
+.cam .cv{position:relative;aspect-ratio:4/3;background:#0d2747}
+.cam .cv a{display:block;width:100%;height:100%}
 .cam img{display:block;width:100%;height:100%;object-fit:cover}
+.cam .cv video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.cam .livetag{position:absolute;top:8px;left:8px;background:#c8341f;color:#fff;font-size:11px;font-weight:700;letter-spacing:.06em;padding:2px 7px;border-radius:4px;pointer-events:none}
+.cam.on .livetag{display:none}
+.cam .livebtn{display:inline-block;margin-top:8px;background:var(--sea);color:#FFA53D;border:0;border-radius:8px;padding:7px 12px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.cam .livebtn:hover{background:var(--sea2)}
+.cam .cmsg{display:block;font-size:13px;color:var(--muted,#5b6b7f)}
+.cam .cmsg:empty{display:none}
 .cam figcaption{padding:8px 10px;font-size:14px}
 .cam figcaption b{display:block;font-size:15px}
 .help{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}
@@ -305,7 +313,7 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
  <p class="note" id="roadnote">Police and city crews post street closures from flooding, downed trees and storm damage on these pages. Caltrans covers freeways.</p>
  <h3 class="tsub" id="camh">Freeway cameras nearby</h3>
  <div class="cams" id="cams"><p class="note">Loading Caltrans cameras…</p></div>
- <p class="note">Incidents come from the <a href="https://cad.chp.ca.gov/">California Highway Patrol</a> and include crashes, hazards and SigAlerts on freeways and nearby roads. Camera pictures come from Caltrans and refresh about every 5 minutes. Tap a camera to see it bigger.</p>
+ <p class="note">Incidents come from the <a href="https://cad.chp.ca.gov/">California Highway Patrol</a> and include crashes, hazards and SigAlerts on freeways and nearby roads. Camera pictures and live video come from Caltrans. Pictures update about every 5 minutes. Tap Live video to watch a camera live, and tap again to go back to the picture. Cameras that are switched off or frozen are left out.</p>
 </div></section>
 
 <section class="band" id="week" style="padding-top:0"><div class="wrap">
@@ -750,18 +758,134 @@ const roads = (() => {
       box.innerHTML = `<p class="note">Highway patrol incidents couldn't load here. See them live on the <a href="https://cad.chp.ca.gov/">CHP traffic incident page</a> (pick Orange County).</p>`;
     }
   }
+  // Freeway cameras. Each card shows the latest Caltrans picture, refreshed every minute.
+  // Cameras with live video get a Live button that plays the Caltrans stream in the card.
+  // Cameras that are switched off, fail to load or have a frozen picture are left out,
+  // and the next nearest working camera takes their place.
+  const STUCK = ['sr55248wilsonstreet']; // pictures frozen for months at Caltrans
+  const okImg = u => /^https:\/\/cwwp2\.dot\.ca\.gov\/data\/d12\/cctv\/image\/[\w\/.-]+\.jpg$/i.test(u || '');
+  const okVid = u => /^https:\/\/wzmedia\.dot\.ca\.gov\/D12\/[\w.\/-]+\.m3u8$/i.test(u || '');
+  const folder = u => (String(u).match(/\/image\/([^\/]+)\//) || [])[1] || '';
+  let camCity = '', camBackup = [], camTimer = null, hlsP = null, live = null;
+  const loadHls = () => hlsP || (hlsP = new Promise(res => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js';
+    s.async = true; s.crossOrigin = 'anonymous';
+    s.onload = () => res(window.Hls || null);
+    s.onerror = () => { hlsP = null; res(null); };
+    document.head.appendChild(s);
+  }));
+  async function fresh(a) {
+    // Caltrans pictures normally update every 5 minutes. If the server says this one is
+    // more than 2 hours old, the camera is stuck. If we can't tell, keep it.
+    try {
+      const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+      const t = setTimeout(() => ctl && ctl.abort(), 6000);
+      const r = await fetch(a.currentImageURL + '?h=' + Date.now(), {method: 'HEAD', cache: 'no-store', signal: ctl ? ctl.signal : undefined});
+      clearTimeout(t);
+      if (!r.ok) return false;
+      const lm = Date.parse(r.headers.get('last-modified') || '');
+      return !lm || Date.now() - lm < 2 * 3600e3;
+    } catch (e) { return true; }
+  }
+  const camName = a => String(a.locationName || '').replace(/\s*:\s*/, ' at ').replace(/\(\d+\)\s*/, '');
+  function stopLive() {
+    if (!live) return;
+    const {fig, v, h} = live; live = null;
+    try { if (h) h.destroy(); } catch (e) {}
+    try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {}
+    v.remove();
+    fig.classList.remove('on');
+    const b = fig.querySelector('.livebtn'); if (b) { b.textContent = '▶ Live video'; b.setAttribute('aria-pressed', 'false'); }
+  }
+  async function playLive(fig, a) {
+    if (live && live.fig === fig) { stopLive(); return; }
+    stopLive();
+    const wrap = fig.querySelector('.cv'), img = wrap.querySelector('img'), btn = fig.querySelector('.livebtn'), msg = fig.querySelector('.cmsg');
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
+    v.controls = true; v.autoplay = true; v.preload = 'auto'; v.poster = img.src;
+    v.setAttribute('aria-label', `Live video: ${camName(a)}`);
+    const me = {fig, v, h: null}; live = me;
+    fig.classList.add('on'); btn.textContent = '■ Back to picture'; btn.setAttribute('aria-pressed', 'true'); msg.textContent = '';
+    wrap.appendChild(v);
+    let ok = false;
+    const fail = () => {
+      if (ok || live !== me) return;
+      stopLive();
+      msg.textContent = 'Live video isn\u2019t available for this camera right now. Showing the latest picture.';
+      btn.remove();
+    };
+    v.addEventListener('playing', () => { ok = true; }, {once: true});
+    setTimeout(fail, 20000);
+    if (v.canPlayType('application/vnd.apple.mpegurl')) {
+      v.addEventListener('error', fail, {once: true});
+      v.src = a.streamingVideoURL;
+    } else {
+      const H = await loadHls();
+      if (live !== me) return;
+      if (!H || !H.isSupported()) return fail();
+      const h = new H({lowLatencyMode: false}); me.h = h;
+      h.on(H.Events.ERROR, (e, d) => { if (d && d.fatal) fail(); });
+      h.loadSource(a.streamingVideoURL); h.attachMedia(v);
+    }
+    const p = v.play(); if (p && p.catch) p.catch(() => {});
+    // Stop after 5 minutes so a forgotten video doesn't keep using phone data.
+    setTimeout(() => { if (live === me) stopLive(); }, 300000);
+  }
+  function camCard(a, box) {
+    const fig = document.createElement('figure');
+    fig.className = 'cam';
+    const vid = okVid(a.streamingVideoURL);
+    fig.innerHTML = `<div class="cv"><a href="${esc(a.currentImageURL)}" target="_blank" rel="noopener"><img alt="Caltrans camera: ${esc(a.locationName)}" src="${esc(a.currentImageURL)}?t=${Math.floor(Date.now() / 60000)}"></a>${vid ? '<span class="livetag">LIVE</span>' : ''}</div>` +
+      `<figcaption><b>${esc(camName(a))}</b>${esc([a.nearbyPlace, a.direction ? `facing ${String(a.direction).toLowerCase()}` : ''].filter(Boolean).join(' · '))}` +
+      `${vid ? '<button type="button" class="livebtn" aria-pressed="false">▶ Live video</button>' : ''}<span class="cmsg" role="status"></span></figcaption>`;
+    const img = fig.querySelector('img');
+    const drop = () => { if (fig.classList.contains('on')) return; fig.remove(); next(box); };
+    img.addEventListener('error', drop, {once: true});
+    img.addEventListener('load', () => { if (img.naturalWidth && img.naturalWidth < 120) drop(); }, {once: true});
+    if (vid) {
+      fig.querySelector('.livebtn').addEventListener('click', () => playLive(fig, a));
+      fig.querySelector('.cv a').addEventListener('click', e => { if (fig.classList.contains('on')) return; e.preventDefault(); playLive(fig, a); });
+    }
+    return fig;
+  }
+  async function next(box) {
+    while (camBackup.length) {
+      const a = camBackup.shift();
+      if (!(await fresh(a))) continue;
+      box.appendChild(camCard(a, box));
+      return;
+    }
+    if (!box.querySelector('.cam')) box.innerHTML = `<p class="note">The freeway cameras near here aren't working right now. See all of them on <a href="https://quickmap.dot.ca.gov/">Caltrans QuickMap</a>.</p>`;
+  }
+  function refreshStills() {
+    const t = Math.floor(Date.now() / 60000);
+    document.querySelectorAll('#cams .cam:not(.on) img').forEach(img => { img.src = img.src.replace(/\?t=\d+$/, '') + '?t=' + t; });
+  }
   async function cams(c) {
     const box = $('cams');
+    if (camCity === c.id && box.querySelector('.cam')) { refreshStills(); return; }
     const u = 'https://gisdata.dot.ca.gov/arcgis/rest/services/CHhighway/CCTV/FeatureServer/0/query?where=1%3D1&geometry=' + c.lon + '%2C' + c.lat +
-      '&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&distance=6&units=esriSRUnit_StatuteMile&outFields=locationName,nearbyPlace,direction,inService,currentImageURL,latitude,longitude&returnGeometry=false&f=json';
+      '&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&distance=6&units=esriSRUnit_StatuteMile&outFields=locationName,nearbyPlace,direction,inService,currentImageURL,streamingVideoURL,latitude,longitude&returnGeometry=false&f=json';
     try {
       const j = await getJSON(u, 15000, true);
-      const bust = Math.floor(Date.now() / 300000);
       const list = (j.features || []).map(f => f.attributes || {})
-        .filter(a => /^true$/i.test(a.inService) && /^https:\/\/cwwp2\.dot\.ca\.gov\//.test(a.currentImageURL || ''))
-        .map(a => Object.assign(a, {d: mi(c.lat, c.lon, a.latitude, a.longitude)})).sort((a, b) => a.d - b.d).slice(0, 4);
-      box.innerHTML = list.length ? list.map(a => `<figure class="cam"><a href="${esc(a.currentImageURL)}" target="_blank" rel="noopener"><img loading="lazy" alt="Caltrans camera: ${esc(a.locationName)}" src="${esc(a.currentImageURL)}?t=${bust}"></a><figcaption><b>${esc(String(a.locationName || '').replace(/\s*:\s*/, ' at ').replace(/\(\d+\)\s*/, ''))}</b>${esc([a.nearbyPlace, a.direction ? `facing ${String(a.direction).toLowerCase()}` : ''].filter(Boolean).join(' · '))}</figcaption></figure>`).join('')
-        : `<p class="note">No Caltrans freeway cameras within 6 miles of ${esc(c.name)}. See all of them on <a href="https://quickmap.dot.ca.gov/">Caltrans QuickMap</a>.</p>`;
+        .filter(a => /^true$/i.test(a.inService) && okImg(a.currentImageURL) && !STUCK.includes(folder(a.currentImageURL)))
+        .map(a => Object.assign(a, {d: mi(c.lat, c.lon, a.latitude, a.longitude)})).sort((a, b) => a.d - b.d).slice(0, 12);
+      stopLive();
+      camCity = c.id;
+      if (!list.length) {
+        box.innerHTML = `<p class="note">No working Caltrans freeway cameras within 6 miles of ${esc(c.name)}. See all of them on <a href="https://quickmap.dot.ca.gov/">Caltrans QuickMap</a>.</p>`;
+        return;
+      }
+      const checks = await Promise.all(list.map(fresh));
+      const good = list.filter((a, i) => checks[i]);
+      camBackup = good.slice(4);
+      box.innerHTML = '';
+      good.slice(0, 4).forEach(a => box.appendChild(camCard(a, box)));
+      if (!good.length) next(box);
+      if (!camTimer) camTimer = setInterval(() => { if (document.visibilityState === 'visible') refreshStills(); }, 60000);
     } catch (e) {
       box.innerHTML = `<p class="note">Freeway cameras couldn't load here. See them on <a href="https://quickmap.dot.ca.gov/">Caltrans QuickMap</a> (turn on Cameras).</p>`;
     }
