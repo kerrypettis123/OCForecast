@@ -775,6 +775,14 @@ function renderLocal(c) {
   w.innerHTML = `<h2>${esc(L.heading)}</h2>` + L.paras.map(x => `<p>${esc(x)}</p>`).join('') +
     `<ul>${L.links.map(([l, u]) => `<li><a href="${esc(safe(u))}">${esc(l)}</a></li>`).join('')}</ul>`;
 }
+function plainWx(t) {
+  // The airport sensor adds "Fog/Mist" whenever rain or damp air cuts visibility a little,
+  // even when it isn't foggy. Drop it next to rain, and call it misty on its own.
+  let w = String(t || '').trim();
+  if (/rain|drizzle|shower|thunder|snow/i.test(w)) w = w.replace(/^fog\/mist\s*(and|,)?\s*/i, '').replace(/\s*(and|,)?\s*fog\/mist/ig, '');
+  else w = w.replace(/^fog\/mist$/i, 'Misty').replace(/fog\/mist/ig, 'mist');
+  return w.trim();
+}
 function render() {
   const now = new Date();
   const c = city();
@@ -782,7 +790,8 @@ function render() {
   const first = c.per[0];
   $('place').textContent = c.name;
   $('temp').innerHTML = `<span>${c.obs.tmp == null ? '--' : `${esc(c.obs.tmp)}<sup>°F</sup>`}</span><span class="tico" aria-hidden="true">${scene(kindOf(first[4]), c.zone).replace('viewBox="0 0 400 300"', 'viewBox="70 10 280 280"')}</span>`;
-  $('cond').textContent = c.obs.wx ? `${c.obs.wx} now. ${first[0]}: ${String(first[4]).toLowerCase()}.` : `${first[0]}: ${String(first[4]).toLowerCase()}.`;
+  const wx = plainWx(c.obs.wx);
+  $('cond').textContent = wx ? `${wx} now. ${first[0]}: ${String(first[4]).toLowerCase()}.` : `${first[0]}: ${String(first[4]).toLowerCase()}.`;
   $('facts').textContent = [`Wind ${compass(c.obs.wd)} ${c.obs.ws} mph`, c.obs.rh != null ? `Humidity ${c.obs.rh}%` : '', `Reading at ${c.obs.t} from ${c.obs.stn}`].filter(Boolean).join(' · ');
   radar.show(c);
   renderConditions(c, now);
