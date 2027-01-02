@@ -485,6 +485,45 @@ function toAlerts(fc) {
   return [...by.values()];
 }
 
+const distMi = (a, b, c, d) => { const r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return Math.sqrt(x * x + y * y) * 3959; };
+const OFFICIAL = /^(ASOS|AWOS|NonFedAWOS|OTHER-MTR|RAWS)/;
+function stnLabel(p) {
+  // Airport and official sensors keep their names. Neighborhood stations get a plain name,
+  // like "Huntington Beach neighborhood station", without the owner's radio call sign.
+  const official = (p.dataProviders || [p.provider || '']).some(x => OFFICIAL.test(x));
+  if (official) return {name: p.name, official: true};
+  let n = String(p.name || '').replace(/^[A-Z]{1,2}\d?[A-Z]{0,3}\d{2,5}\s+/, '').replace(/^[A-Z]{1,2}\d[A-Z]{1,3}\s+/, '').trim();
+  n = n.toLowerCase().replace(/\b\w/g, ch => ch.toUpperCase()).replace(/\bCsu\b/, 'CSU').replace(/\bSce\b/, 'SCE');
+  return {name: `${n || 'a'} neighborhood station`, official: false};
+}
+async function nearestReading(c, feats) {
+  const cands = feats.filter(f => f.geometry && f.geometry.coordinates)
+    .map(f => ({f, d: distMi(c.lat, c.lon, f.geometry.coordinates[1], f.geometry.coordinates[0])}))
+    .sort((x, y) => x.d - y.d).slice(0, 6);
+  const got = await Promise.all(cands.map(async k => {
+    try {
+      const o = (await getJSON(`${API}/stations/${k.f.properties.stationIdentifier}/observations/latest`, 12000)).properties;
+      const tmp = num(o.temperature);
+      if (tmp == null) return null;
+      const L = stnLabel(k.f.properties);
+      return {stn: L.name, official: L.official, d: k.d, t: new Date(o.timestamp), tmp: cToF(tmp), wx: o.textDescription || '',
+        wd: num(o.windDirection), ws: toMph(o.windSpeed) ?? 0, rh: num(o.relativeHumidity) == null ? null : Math.round(num(o.relativeHumidity))};
+    } catch (e) { return null; }
+  }));
+  const all = got.filter(Boolean).filter(o => o.tmp > -20 && o.tmp < 130);
+  const fresh = all.filter(o => Date.now() - o.t < 2 * 3600e3);
+  const temps = fresh.map(o => o.tmp).sort((x, y) => x - y);
+  const mid = temps.length ? temps[Math.floor(temps.length / 2)] : null;
+  const sane = o => o.official || mid == null || temps.length < 3 || Math.abs(o.tmp - mid) <= 10;
+  const pick = fresh.filter(sane).sort((x, y) => x.d - y.d)[0] || all.sort((x, y) => y.t - x.t)[0] || null;
+  if (pick && !pick.wx) {
+    // Neighborhood stations don't report the sky, so borrow it from the nearest fresh airport reading.
+    const sky = fresh.filter(o => o.official && o.wx).sort((x, y) => x.d - y.d)[0];
+    if (sky) pick.wx = sky.wx;
+  }
+  return pick;
+}
+
 async function points(c) {
   const k = 'ocwx-pt-' + c.id;
   let p = store.get(k);
@@ -501,17 +540,10 @@ async function loadCity(c) {
     getJSON(p.forecast), getJSON(p.hourly), getJSON(p.grid).catch(() => null),
     getJSON(p.stations).catch(() => null), getJSON(`${API}/alerts/active?point=${c.lat},${c.lon}`).catch(() => null)
   ]);
-  // current reading: first nearby station with a temperature
-  let obs = null;
-  for (const s of ((st && st.features) || []).slice(0, 4)) {
-    try {
-      const o = (await getJSON(`${API}/stations/${s.properties.stationIdentifier}/observations/latest`)).properties;
-      if (num(o.temperature) == null) continue;
-      obs = {stn: s.properties.name, t: new Date(o.timestamp), tmp: cToF(num(o.temperature)), wx: o.textDescription || '',
-        wd: num(o.windDirection), ws: toMph(o.windSpeed) ?? 0, rh: num(o.relativeHumidity) == null ? null : Math.round(num(o.relativeHumidity))};
-      break;
-    } catch (e) {}
-  }
+  // Current reading: the nearest sensor to this city with a reading from the last 2 hours.
+  // The weather service lists airport sensors and neighborhood stations. Neighborhood readings
+  // far off from the others nearby are skipped, since a badly placed sensor can read wrong.
+  const obs = await nearestReading(c, (st && st.features) || []);
   const per = fc.properties.periods.map(x => [x.name, x.isDaytime ? 1 : 0, x.temperature, num(x.probabilityOfPrecipitation), x.shortForecast, x.detailedForecast]);
   const gp = grid && grid.properties;
   const qpf = perHour(gp && gp.quantitativePrecipitation, mm => mm / 25.4, true);
@@ -1006,7 +1038,7 @@ function render() {
   $('intense').textContent = ilabel;
   $('intense').className = 'intense ' + ilvl;
   $('cond').textContent = wx ? `${wx} now. ${first[0]}: ${String(first[4]).toLowerCase()}.` : `${first[0]}: ${String(first[4]).toLowerCase()}.`;
-  $('facts').textContent = [`Wind ${compass(c.obs.wd)} ${c.obs.ws} mph`, c.obs.rh != null ? `Humidity ${c.obs.rh}%` : '', `Reading at ${c.obs.t} from ${c.obs.stn}`].filter(Boolean).join(' · ');
+  $('facts').textContent = [`Wind ${compass(c.obs.wd)} ${c.obs.ws} mph`, c.obs.rh != null ? `Humidity ${c.obs.rh}%` : '', `Reading at ${c.obs.t} from ${c.obs.stn}${c.obs.d != null ? (c.obs.d < 1 ? ', under a mile away' : `, about ${Math.round(c.obs.d)} mile${Math.round(c.obs.d) === 1 ? '' : 's'} away`) : ''}`].filter(Boolean).join(' · ');
   radar.show(c);
   renderConditions(c, now);
   traffic.show(c);
