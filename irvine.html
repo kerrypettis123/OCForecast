@@ -76,15 +76,16 @@ html{scroll-behavior:smooth}
 .top{display:flex;flex-direction:column;gap:14px;align-items:flex-start}
 .top h1{margin:0;font-size:clamp(32px,6vw,44px);line-height:1.05;font-weight:700;display:flex;align-items:center;gap:10px}
 .brand{padding-right:56px}
+.plabel{font-size:15px;font-weight:700;color:#fff;margin-bottom:2px}
 .glance{display:none}
 @media(min-width:900px){
  .hero.band{padding-top:28px}
- .top{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:32px;row-gap:6px;align-items:start}
- .top .brand{grid-column:1;grid-row:1}
+ .top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:auto auto;column-gap:20px;row-gap:6px;align-items:start}
+ .top .brand{grid-column:1 / -1;grid-row:1}
  .top .cpick{grid-column:1;grid-row:2}
- .glance{grid-column:2;grid-row:2;justify-self:end;display:flex;flex-direction:column;font-size:13px;color:#d6e3f3;max-width:560px;width:100%}
+ .glance{grid-column:2;grid-row:2;display:flex;flex-direction:column;font-size:13px;color:#d6e3f3;width:100%}
  .glance[hidden]{display:none}
- .gtiles{margin-top:2px;display:grid;grid-template-columns:repeat(4,minmax(96px,1fr));gap:10px}
+ .gtiles{margin-top:2px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
  .top + .stale,.top ~ #status{margin-top:10px}
  .now{margin-top:12px}
 }
