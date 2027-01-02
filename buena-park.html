@@ -147,6 +147,8 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
 .cv .sub{color:var(--mute)}
 .traffic{position:relative;height:clamp(320px,70vw,480px);border-radius:14px;overflow:hidden;background:var(--panel);border:1px solid var(--line)}
 .traffic iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.best{margin:0;padding:12px 16px;border:1px solid var(--line);border-left:5px solid #F7941D;border-radius:10px;background:var(--panel);font-size:16px}
+.best b{color:light-dark(#173b6c,#fff)}
 .tsub{font:700 20px/1.2 "Barlow Semi Condensed",Inter,system-ui,sans-serif;color:var(--ink);margin:22px 0 10px}
 .inc{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .inc li{border:1px solid var(--line);border-left:5px solid #F7941D;border-radius:10px;padding:10px 12px;background:var(--panel)}
@@ -249,6 +251,9 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
     <select id="city" hidden aria-hidden="true" tabindex="-1"></select>
    </div>
   </div>
+  <p class="stale" id="stale"></p>
+  <p class="facts" id="status" style="margin-top:12px"></p>
+  <a class="tick" id="tick" href="#alerts-sec" aria-label=""><span class="tl" aria-hidden="true">Alert</span><span class="tv"><span class="tr" id="tickr"></span></span></a>
   <div class="now">
    <div>
     <p class="place" id="place">Buena Park</p>
@@ -274,9 +279,6 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
     </div>
    </div>
   </div>
-  <p class="stale" id="stale"></p>
-  <p class="facts" id="status" style="margin-top:12px"></p>
-  <a class="tick" id="tick" href="#alerts-sec" aria-label=""><span class="tl" aria-hidden="true">Alert</span><span class="tv"><span class="tr" id="tickr"></span></span></a>
  </div>
 </header>
 
@@ -295,6 +297,8 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
  <h2>Next 24 hours</h2>
  <div class="scroll"><div class="hours" id="hours"></div></div>
  <p class="note">Bars show forecast rain per hour. The percent is the chance of rain, and the last line is wind and gusts in mph.</p>
+ <h3 class="tsub" id="besth">Best time to go outside</h3>
+ <p class="best" id="best"></p>
 </div></section>
 
 <section class="band" id="week" style="padding-top:0"><div class="wrap">
@@ -644,6 +648,36 @@ function hourRows(c, now) {
   const nowHour = Math.floor(now.getTime() / 3600000) * 3600000;
   return c.hr.rows.map((r, i) => ({t: new Date(start + i * 3600000), tmp: r[0], pop: r[1], q: r[2] || 0, ws: r[3], wg: r[4], rh: r[5] ?? null, dew: r[6] ?? null}))
     .filter(h => h.t.getTime() >= nowHour).slice(0, 24);
+}
+
+function bestTime(hrs, now) {
+  // The driest stretch in the next 24 hours, favoring waking hours (7 AM to 9 PM).
+  if (!hrs.length) return '';
+  const hourOf = t => Number(fmt(t, {hour: 'numeric', hour12: false})) % 24;
+  const awake = h => { const x = hourOf(h.t); return x >= 7 && x < 21; };
+  const dry = h => (h.pop || 0) <= 20 && (h.q || 0) < 0.01;
+  const day = t => fmt(t, {weekday: 'short'}) === fmt(now, {weekday: 'short'}) ? 'today' : fmt(t, {weekday: 'long'});
+  const at = t => fmt(t, {hour: 'numeric'});
+  if (hrs.every(dry)) return '<b>Any time.</b> No rain is expected in the next 24 hours.';
+  const runs = []; let cur = null;
+  hrs.forEach(h => { if (dry(h)) { if (!cur) runs.push(cur = []); cur.push(h); } else cur = null; });
+  const score = r => r.filter(awake).length;
+  const best = runs.filter(r => score(r) > 0).sort((a, b) => score(b) - score(a) || a[0].t - b[0].t)[0] || runs.sort((a, b) => b.length - a.length)[0];
+  if (!best) {
+    const pool = hrs.filter(awake).length ? hrs.filter(awake) : hrs;
+    const low = pool.slice().sort((a, b) => a.pop - b.pop || a.t - b.t)[0];
+    return `<b>No dry stretch</b> in the next 24 hours. The lowest chance of rain is ${esc(low.pop)}% around ${esc(at(low.t))} ${esc(day(low.t))}.`;
+  }
+  const end = new Date(best[best.length - 1].t.getTime() + 3600000);
+  const maxPop = Math.max(...best.map(h => h.pop || 0));
+  const temps = best.map(h => h.tmp).filter(v => v != null);
+  const lo = Math.min(...temps), hi = Math.max(...temps);
+  const gust = Math.max(0, ...best.map(h => h.wg || h.ws || 0));
+  const span = day(best[0].t) === day(end) || best.length < 2 ? `${at(best[0].t)} to ${at(end)} ${day(best[0].t)}` : `${at(best[0].t)} ${day(best[0].t)} to ${at(end)} ${day(end)}`;
+  return `<b>${esc(span)}</b> looks driest, with ${maxPop === 0 ? 'no rain expected' : `a ${esc(maxPop)}% chance of rain or less`}` +
+    (temps.length ? ` and temperatures ${lo === hi ? `near ${esc(lo)}°` : `from ${esc(lo)}° to ${esc(hi)}°`}` : '') + '.' +
+    (gust >= 30 ? ` Gusts could reach ${esc(gust)} mph.` : '') +
+    (score(best) === 0 ? ' That\u2019s overnight. Daytime hours look wet.' : '');
 }
 
 function aqiLevel(v) {
@@ -1087,6 +1121,7 @@ function render() {
 
   const maxQ = Math.max(0.1, ...hrs.map(h => h.q));
   let lastDay = '';
+  { const b = bestTime(hrs, now); $('best').innerHTML = b; $('best').style.display = $('besth').style.display = b ? '' : 'none'; }
   $('hours').innerHTML = hrs.map(h => {
     const dname = fmt(h.t, {weekday: 'short'});
     const lbl = fmt(h.t, {hour: 'numeric'}).replace(' ', '').toLowerCase();
