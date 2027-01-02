@@ -76,6 +76,18 @@ html{scroll-behavior:smooth}
 .top{display:flex;flex-direction:column;gap:14px;align-items:flex-start}
 .top h1{margin:0;font-size:clamp(32px,6vw,44px);line-height:1.05;font-weight:700;display:flex;align-items:center;gap:10px}
 .brand{padding-right:56px}
+.glance{display:none}
+@media(min-width:900px){
+ .top{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:32px;row-gap:14px;align-items:end}
+ .top .brand{grid-column:1;grid-row:1}
+ .top .cpick{grid-column:1;grid-row:2}
+ .glance{grid-column:2;grid-row:2;justify-self:end;display:grid;grid-template-columns:repeat(4,minmax(96px,1fr));gap:10px;max-width:560px;width:100%}
+ .glance:empty{display:none}
+}
+.gl{background:rgba(9,32,63,.35);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:10px 12px;color:#fff}
+.gl span{display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#cfe0f5}
+.gl b{display:block;font:700 22px/1.15 "Barlow Semi Condensed",Inter,system-ui,sans-serif;margin-top:2px}
+.gl small{display:block;font-size:12px;color:#cfe0f5}
 .brand svg{height:clamp(64px,17vw,104px);width:auto;max-width:100%;display:block}
 .cpick{position:relative;display:flex;flex-direction:column;font-size:13px;color:#d6e3f3;width:min(100%,340px)}
 #cbtn{margin-top:2px;text-align:left;font:600 17px Inter,system-ui,sans-serif;min-height:44px;padding:8px 40px 8px 14px;border-radius:10px;border:1px solid #8fb0d8;background:#fff;color:#0f1b1f;cursor:pointer;
@@ -252,6 +264,7 @@ body > .tick{margin:0;border-radius:0;border:0;border-bottom:1px solid rgba(255,
     </div>
     <select id="city" hidden aria-hidden="true" tabindex="-1"></select>
    </div>
+   <div class="glance" id="glance" aria-label="Today at a glance"></div>
   </div>
   <p class="stale" id="stale"></p>
   <p class="facts" id="status" style="margin-top:12px"></p>
@@ -1061,12 +1074,45 @@ function intensity(c, now) {
   const sf = String((c.per[0] || [])[4] || '');
   return [/sunny|clear/i.test(sf) ? 'Calm and Clear' : /cloud|overcast|gray|fog/i.test(sf) ? 'Calm and Cloudy' : 'Calm Weather', 'mild'];
 }
+function sunTimes(lat, lon, d) {
+  // Sunrise and sunset from the standard NOAA sun position formula, good to about a minute.
+  const rad = Math.PI / 180;
+  const n = Math.round((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12) - Date.UTC(2000, 0, 1, 12)) / 864e5);
+  const J = n + 0.0009 - lon / 360, M = (357.5291 + 0.98560028 * J) % 360;
+  const C = 1.9148 * Math.sin(M * rad) + 0.02 * Math.sin(2 * M * rad) + 0.0003 * Math.sin(3 * M * rad);
+  const L = (M + C + 180 + 102.9372) % 360;
+  const Jt = J + 0.0053 * Math.sin(M * rad) - 0.0069 * Math.sin(2 * L * rad);
+  const dec = Math.asin(Math.sin(L * rad) * Math.sin(23.4397 * rad));
+  const w = Math.acos((Math.sin(-0.833 * rad) - Math.sin(lat * rad) * Math.sin(dec)) / (Math.cos(lat * rad) * Math.cos(dec))) / rad;
+  const toDate = j => new Date(Date.UTC(2000, 0, 1, 12) + j * 864e5);
+  return {rise: toDate(Jt - w / 360), set: toDate(Jt + w / 360)};
+}
+function glance(c, now) {
+  // Small "today at a glance" tiles beside the logo. Wide screens only; phones hide them.
+  const p = c.per || [], tiles = [];
+  if (p[0] && p[0][1]) tiles.push(['High today', `${p[0][2]}°`, p[1] && !p[1][1] ? `Low tonight ${p[1][2]}°` : '']);
+  else if (p[0]) tiles.push(['Low tonight', `${p[0][2]}°`, p[1] ? `High tomorrow ${p[1][2]}°` : '']);
+  const local = new Date(fmt(now, {year: 'numeric', month: '2-digit', day: '2-digit'}).replace(/(\d+)\/(\d+)\/(\d+)/, '$3-$1-$2') + 'T12:00:00Z');
+  const sun = sunTimes(c.lat, c.lon, local);
+  const t = x => fmt(x, {hour: 'numeric', minute: '2-digit'});
+  const late = now > sun.set, next = late ? sunTimes(c.lat, c.lon, new Date(local.getTime() + 864e5)) : sun;
+  if (!isNaN(next.rise)) tiles.push(['Sunrise', t(next.rise), late ? 'tomorrow' : '']);
+  if (!isNaN(sun.set)) tiles.push(['Sunset', t(sun.set), late ? 'already set' : '']);
+  const hrs = hourRows(c, now).slice(0, 12);
+  if (hrs.length && c.qpfKnown !== false) {
+    const q = hrs.reduce((a, h) => a + (h.q || 0), 0);
+    tiles.push(['Rain', q >= 0.01 ? `${q.toFixed(q < 1 ? 2 : 1)} in` : 'None', 'next 12 hours']);
+  }
+  return tiles.map(([a, b, c2]) => `<div class="gl"><span>${esc(a)}</span><b>${esc(b)}</b>${c2 ? `<small>${esc(c2)}</small>` : ''}</div>`).join('');
+}
+
 function render() {
   const now = new Date();
   const c = city();
   store.set('ocwx-city', c.id);
   const first = c.per[0];
   $('place').textContent = c.name;
+  $('glance').innerHTML = glance(c, now);
   $('temp').innerHTML = `<span>${c.obs.tmp == null ? '--' : `${esc(c.obs.tmp)}<sup>°F</sup>`}</span><span class="tico" aria-hidden="true">${scene(kindOf(first[4]), c.zone).replace('viewBox="0 0 400 300"', 'viewBox="70 10 280 280"')}</span>`;
   const wx = plainWx(c.obs.wx);
   const [ilabel, ilvl] = intensity(c, now);
