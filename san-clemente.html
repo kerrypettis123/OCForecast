@@ -196,6 +196,7 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
 .surf dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px}
 .surf dt{color:var(--mute)}.surf dd{margin:0;font-weight:600}
 .tick{display:none;margin:12px 0 0;align-items:stretch;border-radius:10px;overflow:hidden;background:var(--sea2);border:1px solid rgba(255,255,255,.18);color:#fff;text-decoration:none;min-height:44px}
+body > .tick{margin:0;border-radius:0;border:0;border-bottom:1px solid rgba(255,255,255,.18);padding-top:env(safe-area-inset-top,0px)}
 .tick .tl{flex:none;display:flex;align-items:center;gap:6px;padding:0 12px;background:#F7941D;color:#14212b;font:700 15px/1 "Barlow Semi Condensed",Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase}
 .tick .tv{flex:1;overflow:hidden;display:flex;align-items:center;-webkit-mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent)}
 .tick .tr{display:inline-flex;flex:none;min-width:max-content;white-space:nowrap;animation:tick var(--tdur,30s) linear infinite;will-change:transform}
@@ -212,6 +213,7 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
 </style>
 </head>
 <body>
+<a class="tick" id="tick" href="#alerts-sec" aria-label=""><span class="tl" aria-hidden="true">Alert</span><span class="tv"><span class="tr" id="tickr"></span></span></a>
 <header class="hero band" id="top">
  <div class="wrap">
   <button type="button" class="menu-btn" id="menubtn" aria-label="Open menu" aria-expanded="false" aria-controls="menu"><span></span><span></span><span></span></button>
@@ -253,7 +255,6 @@ select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(
   </div>
   <p class="stale" id="stale"></p>
   <p class="facts" id="status" style="margin-top:12px"></p>
-  <a class="tick" id="tick" href="#alerts-sec" aria-label=""><span class="tl" aria-hidden="true">Alert</span><span class="tv"><span class="tr" id="tickr"></span></span></a>
   <div class="now">
    <div>
     <p class="place" id="place">San Clemente</p>
